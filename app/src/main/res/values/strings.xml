@@ -1,51 +1,77 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Suno Reader</string>
-    <string name="app_tagline">Screen par kisi bhi message ko aaram se Hindi mein suniye</string>
-    <string name="service_desc">Screen par magnifying lens icon dikhata hai. Jis message par aap use chhodte hain, sirf wahi text padhkar sunata hai.</string>
+    <string name="app_name">Chat Reader</string>
+    <string name="app_tagline">Drag the lens over any message to hear it aloud</string>
+    <string name="service_desc">Shows a floating magnifying glass icon on screen. Release it over any message to hear only that text read aloud.</string>
+
+    <!-- Splash / Loading -->
+    <string name="splash_loading">Loading…</string>
 
     <!-- Status labels -->
-    <string name="status_active_pill">Chalu hai</string>
-    <string name="status_inactive_pill">Band hai</string>
-    <string name="status_active_title">Suno Reader chalu hai</string>
-    <string name="status_active_subtitle">Lens icon ko kisi bhi message par chhodein aur aaram se sunein.</string>
-    <string name="status_inactive_title">Sirf ek baar ye karein</string>
-    <string name="status_inactive_subtitle">Accessibility on karte hi screen par chhota lens icon aa jaayega.</string>
+    <string name="status_active_pill">Active</string>
+    <string name="status_inactive_pill">Off</string>
+    <string name="status_active_title">Chat Reader is active</string>
+    <string name="status_active_subtitle">Drag the magnifying glass onto any message to listen clearly.</string>
+    <string name="status_inactive_title">One-time setup</string>
+    <string name="status_inactive_subtitle">Enable Accessibility to show the floating magnifying glass icon.</string>
 
     <!-- Setup steps -->
-    <string name="step_one_title">Neeche wala button dabayein</string>
-    <string name="step_one_desc">Isse phone ki Accessibility Settings khul jaayengi.</string>
-    <string name="step_two_title">Installed apps mein Suno Reader chunein</string>
-    <string name="step_two_desc">List mein neeche jaakar Suno Reader par tap karein.</string>
-    <string name="step_three_title">ON karein</string>
-    <string name="step_three_desc">Switch ko chalu karein aur Allow par tap karein.</string>
+    <string name="step_one_title">Tap Turn ON below</string>
+    <string name="step_one_desc">Review the disclosure and open Accessibility Settings.</string>
+    <string name="step_two_title">Choose Chat Reader</string>
+    <string name="step_two_desc">Find Chat Reader under Installed apps or Downloaded services.</string>
+    <string name="step_three_title">Switch it ON</string>
+    <string name="step_three_desc">Turn on the toggle and confirm Allow.</string>
 
     <!-- Active usage instructions -->
-    <string name="usage_read_title">Sunne ke liye</string>
-    <string name="usage_read_desc">Lens icon ko kisi message par drag karke chhodein.</string>
-    <string name="usage_hide_title">Hatane ke liye</string>
-    <string name="usage_hide_desc">Icon ko neeche X wale gole par le jaayein.</string>
+    <string name="usage_read_title">To listen</string>
+    <string name="usage_read_desc">Drag the magnifying glass icon over any message and release.</string>
+    <string name="usage_hide_title">To hide</string>
+    <string name="usage_hide_desc">Drag the icon down to the circular X button at the bottom.</string>
 
     <!-- Restricted settings hint -->
-    <string name="restricted_title">Restricted likha aaye to?</string>
-    <string name="restricted_body">Settings &gt; Apps &gt; Suno Reader &gt; upar 3 dots &gt; Allow restricted settings</string>
+    <string name="restricted_title">Seeing “Restricted setting”?</string>
+    <string name="restricted_body">Settings &gt; Apps &gt; Chat Reader &gt; tap the 3 dots at top right &gt; Allow restricted settings.</string>
+
+    <!-- Accessibility disclosure dialog -->
+    <string name="disclosure_title">Accessibility Service disclosure</string>
+    <string name="disclosure_body_intro">Chat Reader uses Android\'s AccessibilityService API to read the visible text on your screen only at the exact spot where you drop the floating magnifying glass.</string>
+    <string name="disclosure_body_why">Why: to find the message text under the magnifying glass and read it aloud using your device\'s Text-to-Speech engine.</string>
+    <string name="disclosure_body_privacy">Visible text is processed strictly in memory to speak it aloud. It is never saved, recorded, shared, or uploaded. Password fields are always skipped.</string>
+    <string name="disclosure_body_agree">Do you agree?</string>
+    <string name="disclosure_decline">No thanks</string>
+    <string name="disclosure_accept">I agree, open settings</string>
+
+    <!-- Voice Preferences -->
+    <string name="voice_section_title">Voice settings</string>
+    <string name="voice_language_label">Reading language</string>
+    <string name="voice_lang_hindi">Hindi</string>
+    <string name="voice_lang_en_in">English (IN)</string>
+    <string name="voice_lang_en_us">English (US)</string>
+    <string name="voice_speed_label">Reading speed</string>
+    <string name="voice_speed_slow">Slow</string>
+    <string name="voice_speed_normal">Normal</string>
+    <string name="voice_speed_fast">Fast</string>
+    <string name="voice_hint_note">Prefers the highest-quality offline voice installed on your device.</string>
 
     <!-- Actions & Toasts -->
-    <string name="action_turn_on">ON karein</string>
-    <string name="action_go_to_chat">Chat par jaayein</string>
-    <string name="action_open_settings">Settings kholein</string>
-    <string name="toast_enable_service">Suno Reader ko ON karein</string>
-    <string name="toast_lens_removed">Icon hata diya. Wapas laane ke liye app kholein.</string>
-    <string name="toast_no_text">Yahan text nahi mila</string>
+    <string name="action_turn_on">Turn ON</string>
+    <string name="action_go_to_chat">Go to chat</string>
+    <string name="action_open_settings">Open settings</string>
+    <string name="action_test_voice">Test voice</string>
+    <string name="action_show_icon">Show lens icon</string>
+    <string name="toast_enable_service">Turn ON Chat Reader in Accessibility Settings</string>
+    <string name="toast_lens_removed">Icon hidden. Open Chat Reader to bring it back.</string>
+    <string name="toast_no_text">No text found here</string>
+    <string name="sample_test_sentence">Hello! Chat Reader is ready to read your messages aloud.</string>
 
     <!-- Accessibility / Content descriptions -->
-    <string name="cd_app_logo">Suno Reader logo</string>
-    <string name="cd_status_active">Suno Reader service active</string>
-    <string name="cd_status_inactive">Suno Reader service inactive</string>
-    <string name="cd_lens_overlay">Suno Reader floating lens</string>
-    <string name="cd_close_overlay">Close target to hide floating lens</string>
+    <string name="cd_app_logo">Chat Reader logo</string>
+    <string name="cd_status_active">Chat Reader service is active</string>
+    <string name="cd_status_inactive">Chat Reader service is turned off</string>
+    <string name="cd_lens_overlay">Chat Reader floating magnifying glass</string>
+    <string name="cd_close_overlay">Drop here to hide floating magnifying glass</string>
     <string name="cd_restricted_info">Restricted settings help</string>
-    <string name="cd_read_gesture">Drag to message to read aloud</string>
-    <string name="cd_hide_gesture">Drag to close button to hide</string>
-    <string name="voice_hint_note">Dheemi aur saaf Hindi awaaz (offline voice ko priority)</string>
+    <string name="cd_read_gesture">Drag over a message to read aloud</string>
+    <string name="cd_hide_gesture">Drag to the close target to hide</string>
 </resources>

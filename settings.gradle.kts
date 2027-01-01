@@ -19,5 +19,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Suno Reader"
+rootProject.name = "Chat Reader"
 include(":app")

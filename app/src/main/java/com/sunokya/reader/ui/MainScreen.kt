@@ -1,6 +1,7 @@
 package com.sunokya.reader.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -13,6 +14,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +24,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -40,10 +43,12 @@ import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SettingsAccessibility
+import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -51,6 +56,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -60,6 +66,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -69,13 +76,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sunokya.reader.R
+import com.sunokya.reader.ReadingLanguage
+import com.sunokya.reader.ReadingSpeed
+import com.sunokya.reader.VoiceSettings
 import com.sunokya.reader.ui.theme.LocalSunoStatusColors
 
 @Composable
 fun MainScreen(
     uiState: MainUiState,
-    onOpenSettings: () -> Unit,
+    onRequestTurnOn: () -> Unit,
+    onOpenSettingsDirect: () -> Unit,
+    onDeclineDisclosure: () -> Unit,
+    onAcceptDisclosure: () -> Unit,
     onGoToChat: () -> Unit,
+    onSelectLanguage: (ReadingLanguage) -> Unit,
+    onSelectSpeed: (ReadingSpeed) -> Unit,
+    onTestVoice: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -86,77 +102,100 @@ fun MainScreen(
         colorScheme.primaryContainer.copy(alpha = 0.55f)
     }
 
-    Scaffold(
-        modifier = modifier
-            .fillMaxSize()
-            .drawBehind {
-                drawRect(color = colorScheme.background)
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(glowColor, colorScheme.background.copy(alpha = 0f)),
-                        center = Offset(size.width * 0.5f, 0f),
-                        radius = size.width * 0.95f
-                    ),
-                    center = Offset(size.width * 0.5f, 0f),
-                    radius = size.width * 0.95f
-                )
-            },
-        containerColor = colorScheme.background.copy(alpha = 0f),
-        contentWindowInsets = WindowInsets.safeDrawing,
-        bottomBar = {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(colorScheme.background.copy(alpha = 0.92f)),
-                contentAlignment = Alignment.Center
-            ) {
-                BottomActionBar(
-                    isServiceRunning = uiState.isServiceRunning,
-                    onOpenSettings = onOpenSettings,
-                    onGoToChat = onGoToChat,
-                    modifier = Modifier
-                        .widthIn(max = 560.dp)
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 16.dp)
-                )
-            }
-        }
-    ) { innerPadding ->
-        Box(
+    Box(modifier = modifier.fillMaxSize()) {
+        Scaffold(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
-            contentAlignment = Alignment.TopCenter
-        ) {
-            Column(
-                modifier = Modifier
-                    .widthIn(max = 560.dp)
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                BrandHeader(isServiceRunning = uiState.isServiceRunning)
-
-                AnimatedContent(
-                    targetState = uiState.isServiceRunning,
-                    transitionSpec = {
-                        fadeIn(animationSpec = tween(260)) togetherWith
-                            fadeOut(animationSpec = tween(180))
-                    },
-                    label = "service_state_content"
-                ) { isRunning ->
-                    if (isRunning) {
-                        ActiveServiceContent()
-                    } else {
-                        InactiveSetupContent()
-                    }
+                .drawBehind {
+                    drawRect(color = colorScheme.background)
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(glowColor, colorScheme.background.copy(alpha = 0f)),
+                            center = Offset(size.width * 0.5f, 0f),
+                            radius = size.width * 0.95f
+                        ),
+                        center = Offset(size.width * 0.5f, 0f),
+                        radius = size.width * 0.95f
+                    )
+                },
+            containerColor = Color.Transparent,
+            contentWindowInsets = WindowInsets.safeDrawing,
+            bottomBar = {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(colorScheme.background.copy(alpha = 0.94f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    BottomActionBar(
+                        isServiceRunning = uiState.isServiceRunning,
+                        onTurnOn = onRequestTurnOn,
+                        onOpenSettingsDirect = onOpenSettingsDirect,
+                        onGoToChat = onGoToChat,
+                        modifier = Modifier
+                            .widthIn(max = 560.dp)
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 14.dp)
+                    )
                 }
-
-                VoiceHintChip()
-
-                Spacer(modifier = Modifier.height(12.dp))
             }
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = 560.dp)
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    BrandHeader(isServiceRunning = uiState.isServiceRunning)
+
+                    AnimatedContent(
+                        targetState = uiState.isServiceRunning,
+                        transitionSpec = {
+                            fadeIn(animationSpec = tween(260)) togetherWith
+                                fadeOut(animationSpec = tween(180))
+                        },
+                        label = "service_state_content"
+                    ) { isRunning ->
+                        if (isRunning) {
+                            ActiveServiceContent()
+                        } else {
+                            InactiveSetupContent()
+                        }
+                    }
+
+                    VoiceSettingsCard(
+                        voiceSettings = uiState.voiceSettings,
+                        onSelectLanguage = onSelectLanguage,
+                        onSelectSpeed = onSelectSpeed,
+                        onTestVoice = onTestVoice
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+                }
+            }
+        }
+
+        if (!uiState.isSplashVisible && uiState.showDisclosureDialog) {
+            AccessibilityDisclosureDialog(
+                onDecline = onDeclineDisclosure,
+                onAccept = onAcceptDisclosure
+            )
+        }
+
+        AnimatedVisibility(
+            visible = uiState.isSplashVisible,
+            enter = fadeIn(),
+            exit = fadeOut(animationSpec = tween(280))
+        ) {
+            SplashOverlay()
         }
     }
 }
@@ -170,6 +209,7 @@ private fun BrandHeader(isServiceRunning: Boolean) {
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Row(
+            modifier = Modifier.weight(1f),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -198,6 +238,8 @@ private fun BrandHeader(isServiceRunning: Boolean) {
                 )
             }
         }
+
+        Spacer(modifier = Modifier.width(8.dp))
 
         Surface(
             shape = CircleShape,
@@ -267,9 +309,7 @@ private fun ActiveServiceContent() {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Card(
             shape = MaterialTheme.shapes.large,
-            colors = CardDefaults.cardColors(
-                containerColor = statusColors.activeContainer
-            ),
+            colors = CardDefaults.cardColors(containerColor = statusColors.activeContainer),
             border = BorderStroke(1.dp, statusColors.activeAccent.copy(alpha = 0.2f)),
             modifier = Modifier
                 .fillMaxWidth()
@@ -278,16 +318,16 @@ private fun ActiveServiceContent() {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 28.dp),
+                    .padding(horizontal = 24.dp, vertical = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Box(
                     contentAlignment = Alignment.Center,
-                    modifier = Modifier.size(84.dp)
+                    modifier = Modifier.size(80.dp)
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(72.dp)
+                            .size(68.dp)
                             .scale(ringScale)
                             .clip(CircleShape)
                             .background(statusColors.activeAccent.copy(alpha = 0.16f))
@@ -296,30 +336,30 @@ private fun ActiveServiceContent() {
                         shape = CircleShape,
                         color = statusColors.activeAccent,
                         shadowElevation = 4.dp,
-                        modifier = Modifier.size(56.dp)
+                        modifier = Modifier.size(54.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Rounded.CheckCircle,
                                 contentDescription = stringResource(R.string.cd_status_active),
                                 tint = MaterialTheme.colorScheme.surface,
-                                modifier = Modifier.size(30.dp)
+                                modifier = Modifier.size(28.dp)
                             )
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
                 Text(
                     text = stringResource(R.string.status_active_title),
                     style = MaterialTheme.typography.headlineSmall,
                     color = statusColors.activeOnContainer
                 )
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = stringResource(R.string.status_active_subtitle),
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = statusColors.activeOnContainer.copy(alpha = 0.85f)
                 )
             }
@@ -327,9 +367,7 @@ private fun ActiveServiceContent() {
 
         Card(
             shape = MaterialTheme.shapes.large,
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface
-            ),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -343,7 +381,7 @@ private fun ActiveServiceContent() {
                     description = stringResource(R.string.usage_read_desc)
                 )
                 HorizontalDivider(
-                    modifier = Modifier.padding(vertical = 16.dp),
+                    modifier = Modifier.padding(vertical = 14.dp),
                     color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
                 )
                 UsageRow(
@@ -363,8 +401,8 @@ private fun ActiveServiceContent() {
 private fun UsageRow(
     icon: ImageVector,
     iconContentDescription: String,
-    iconContainerColor: androidx.compose.ui.graphics.Color,
-    iconTint: androidx.compose.ui.graphics.Color,
+    iconContainerColor: Color,
+    iconTint: Color,
     title: String,
     description: String
 ) {
@@ -428,7 +466,7 @@ private fun InactiveSetupContent() {
                 Surface(
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(56.dp)
+                    modifier = Modifier.size(54.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
@@ -457,9 +495,7 @@ private fun InactiveSetupContent() {
 
         Card(
             shape = MaterialTheme.shapes.large,
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface
-            ),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -570,23 +606,141 @@ private fun SetupStepRow(
 }
 
 @Composable
-private fun VoiceHintChip() {
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f),
-        modifier = Modifier.fillMaxWidth()
+private fun VoiceSettingsCard(
+    voiceSettings: VoiceSettings,
+    onSelectLanguage: (ReadingLanguage) -> Unit,
+    onSelectSpeed: (ReadingSpeed) -> Unit,
+    onTestVoice: () -> Unit
+) {
+    Card(
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("voice_settings_card")
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        Column(
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Icon(
-                imageVector = Icons.Rounded.RecordVoiceOver,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp)
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.RecordVoiceOver,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.voice_section_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+
+                TextButton(
+                    onClick = onTestVoice,
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("test_voice_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.VolumeUp,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.action_test_voice),
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = stringResource(R.string.voice_language_label),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = voiceSettings.language == ReadingLanguage.HINDI,
+                        onClick = { onSelectLanguage(ReadingLanguage.HINDI) },
+                        label = { Text(stringResource(R.string.voice_lang_hindi)) },
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("lang_chip_hindi")
+                    )
+                    FilterChip(
+                        selected = voiceSettings.language == ReadingLanguage.ENGLISH_INDIA,
+                        onClick = { onSelectLanguage(ReadingLanguage.ENGLISH_INDIA) },
+                        label = { Text(stringResource(R.string.voice_lang_en_in)) },
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("lang_chip_en_in")
+                    )
+                    FilterChip(
+                        selected = voiceSettings.language == ReadingLanguage.ENGLISH_US,
+                        onClick = { onSelectLanguage(ReadingLanguage.ENGLISH_US) },
+                        label = { Text(stringResource(R.string.voice_lang_en_us)) },
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("lang_chip_en_us")
+                    )
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = stringResource(R.string.voice_speed_label),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = voiceSettings.speed == ReadingSpeed.SLOW,
+                        onClick = { onSelectSpeed(ReadingSpeed.SLOW) },
+                        label = { Text(stringResource(R.string.voice_speed_slow)) },
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("speed_chip_slow")
+                    )
+                    FilterChip(
+                        selected = voiceSettings.speed == ReadingSpeed.NORMAL,
+                        onClick = { onSelectSpeed(ReadingSpeed.NORMAL) },
+                        label = { Text(stringResource(R.string.voice_speed_normal)) },
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("speed_chip_normal")
+                    )
+                    FilterChip(
+                        selected = voiceSettings.speed == ReadingSpeed.FAST,
+                        onClick = { onSelectSpeed(ReadingSpeed.FAST) },
+                        label = { Text(stringResource(R.string.voice_speed_fast)) },
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("speed_chip_fast")
+                    )
+                }
+            }
+
             Text(
                 text = stringResource(R.string.voice_hint_note),
                 style = MaterialTheme.typography.bodyMedium,
@@ -599,7 +753,8 @@ private fun VoiceHintChip() {
 @Composable
 private fun BottomActionBar(
     isServiceRunning: Boolean,
-    onOpenSettings: () -> Unit,
+    onTurnOn: () -> Unit,
+    onOpenSettingsDirect: () -> Unit,
     onGoToChat: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -617,7 +772,7 @@ private fun BottomActionBar(
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp)
+                    .height(54.dp)
                     .testTag("go_to_chat_button")
             ) {
                 Icon(
@@ -632,12 +787,12 @@ private fun BottomActionBar(
                 )
             }
             OutlinedButton(
-                onClick = onOpenSettings,
+                onClick = onOpenSettingsDirect,
                 shape = RoundedCornerShape(16.dp),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(50.dp)
+                    .height(48.dp)
                     .testTag("active_open_settings_button")
             ) {
                 Icon(
@@ -653,7 +808,7 @@ private fun BottomActionBar(
             }
         } else {
             Button(
-                onClick = onOpenSettings,
+                onClick = onTurnOn,
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
@@ -661,7 +816,7 @@ private fun BottomActionBar(
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp)
+                    .height(54.dp)
                     .testTag("open_settings_button")
             ) {
                 Icon(

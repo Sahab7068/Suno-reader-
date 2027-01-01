@@ -9,6 +9,7 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.speech.tts.TextToSpeech
 import android.speech.tts.Voice
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -17,6 +18,7 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.ImageView
+import android.widget.TextView
 import android.widget.Toast
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -27,10 +29,12 @@ import kotlin.math.hypot
 class ReaderService : AccessibilityService() {
 
     private var windowManager: WindowManager? = null
-    private var lensView: ImageView? = null
+    private var lensView: TextView? = null
     private var closeView: ImageView? = null
     private var tts: TextToSpeech? = null
     private var lensParams: WindowManager.LayoutParams? = null
+    private var lastAppliedLanguage: ReadingLanguage? = null
+    private var lastAppliedSpeed: ReadingSpeed? = null
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -41,21 +45,30 @@ class ReaderService : AccessibilityService() {
 
         tts = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) {
-                setupVoice()
+                applyVoicePreferences(force = true)
             }
         }
         showLens()
     }
 
     /**
-     * Configures a slow, natural voice using the highest-quality installed Hindi voice,
-     * preferring offline voices when scores tie.
+     * Applies user's chosen language and reading speed, selecting the highest-quality
+     * installed voice with preference for offline voices.
      */
-    private fun setupVoice() {
+    private fun applyVoicePreferences(force: Boolean = false) {
         val engine = tts ?: return
-        val hindiLocale = Locale.forLanguageTag("hi-IN")
-        engine.language = hindiLocale
-        engine.setSpeechRate(0.75f)
+        val prefs = (application as? ChatReaderApp)?.preferences
+        val settings = prefs?.voiceSettings?.value ?: VoiceSettings()
+
+        if (!force && lastAppliedLanguage == settings.language && lastAppliedSpeed == settings.speed) {
+            return
+        }
+
+        lastAppliedLanguage = settings.language
+        lastAppliedSpeed = settings.speed
+
+        engine.language = Locale.forLanguageTag(settings.language.tag)
+        engine.setSpeechRate(settings.speed.rate)
         engine.setPitch(1.0f)
 
         runCatching {
@@ -63,13 +76,19 @@ class ReaderService : AccessibilityService() {
             var bestScore = -1
             val voices = engine.voices ?: return
             for (voice in voices) {
-                if (voice.locale.language != "hi") continue
+                if (voice.locale.language != settings.language.langCode) continue
                 val features = voice.features
                 if (features != null && features.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)) {
                     continue
                 }
+                val countryBonus = if (
+                    voice.locale.country.equals(
+                        Locale.forLanguageTag(settings.language.tag).country,
+                        ignoreCase = true
+                    )
+                ) 2 else 0
                 val offlineBonus = if (voice.isNetworkConnectionRequired) 0 else 1
-                val score = voice.quality * 2 + offlineBonus
+                val score = voice.quality * 2 + countryBonus + offlineBonus
                 if (score > bestScore) {
                     bestVoice = voice
                     bestScore = score
@@ -81,23 +100,34 @@ class ReaderService : AccessibilityService() {
         }
     }
 
+    fun speakPreview(text: String) {
+        applyVoicePreferences(force = true)
+        val cleaned = EMOJI_SYMBOL_REGEX.replace(text, " ").trim()
+        if (cleaned.isNotEmpty()) {
+            tts?.speak(cleaned, TextToSpeech.QUEUE_FLUSH, null, UTTERANCE_ID)
+        }
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     fun showLens() {
         if (lensView != null) return
         val wm = windowManager ?: return
 
-        val sizePx = dp(58)
-        val paddingPx = dp(14)
-
-        val badge = ImageView(this).apply {
-            setImageResource(R.drawable.ic_lens_overlay)
-            setPadding(paddingPx, paddingPx, paddingPx, paddingPx)
-            background = createLensBackground()
-            elevation = dp(8).toFloat()
+        // Restores the classic floating magnifying glass icon circled in Screenshot 1.
+        val badge = TextView(this).apply {
+            text = "\uD83D\uDD0D"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 34f)
+            includeFontPadding = false
+            setShadowLayer(6f, 0f, 3f, Color.argb(90, 0, 0, 0))
+            val padPx = dp(4)
+            setPadding(padPx, padPx, padPx, padPx)
             contentDescription = getString(R.string.cd_lens_overlay)
         }
 
-        val params = createOverlayParams(width = sizePx, height = sizePx).apply {
+        val params = createOverlayParams(
+            width = WindowManager.LayoutParams.WRAP_CONTENT,
+            height = WindowManager.LayoutParams.WRAP_CONTENT
+        ).apply {
             gravity = Gravity.TOP or Gravity.START
             x = 0
             y = dp(200)
@@ -129,7 +159,7 @@ class ReaderService : AccessibilityService() {
                         }
                         if (!dragging) {
                             dragging = true
-                            v.animate().scaleX(1.1f).scaleY(1.1f).setDuration(120).start()
+                            v.animate().scaleX(1.14f).scaleY(1.14f).setDuration(110).start()
                             showCloseTarget()
                         }
                         p.x = startX + dx
@@ -142,7 +172,7 @@ class ReaderService : AccessibilityService() {
                     }
 
                     MotionEvent.ACTION_UP -> {
-                        v.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
+                        v.animate().scaleX(1f).scaleY(1f).setDuration(110).start()
                         if (dragging) {
                             val shouldRemove = isOverCloseTarget(event)
                             hideCloseTarget()
@@ -162,7 +192,7 @@ class ReaderService : AccessibilityService() {
                     }
 
                     MotionEvent.ACTION_CANCEL -> {
-                        v.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
+                        v.animate().scaleX(1f).scaleY(1f).setDuration(110).start()
                         hideCloseTarget()
                     }
                 }
@@ -243,6 +273,7 @@ class ReaderService : AccessibilityService() {
             Toast.makeText(this, getString(R.string.toast_no_text), Toast.LENGTH_SHORT).show()
             return
         }
+        applyVoicePreferences(force = false)
         // Strip emoji and symbols so TTS doesn't read them aloud by name.
         val cleaned = EMOJI_SYMBOL_REGEX.replace(foundText, " ").trim()
         if (cleaned.isNotEmpty()) {
@@ -274,14 +305,6 @@ class ReaderService : AccessibilityService() {
         )
     }
 
-    private fun createLensBackground(): GradientDrawable {
-        return GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setColor(Color.parseColor("#DA5800"))
-            setStroke(dp(2), Color.parseColor("#FFF7ED"))
-        }
-    }
-
     private fun createCloseBackground(active: Boolean): GradientDrawable {
         return GradientDrawable().apply {
             shape = GradientDrawable.OVAL
@@ -309,7 +332,7 @@ class ReaderService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        // Text is read on demand when the user drags and releases the lens.
+        // Text is read on demand when the user drags and releases the magnifying glass.
     }
 
     override fun onInterrupt() {
@@ -333,7 +356,7 @@ class ReaderService : AccessibilityService() {
     }
 
     companion object {
-        private const val UTTERANCE_ID = "suno_reader_msg"
+        private const val UTTERANCE_ID = "chat_reader_msg"
         private val EMOJI_SYMBOL_REGEX = Regex("[\\p{So}\\p{Cs}\\uFE0F\\u200D]")
 
         @Volatile

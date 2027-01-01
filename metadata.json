@@ -1,6 +1,6 @@
 {
-  "name": "Suno Reader",
-  "description": "Screen par floating lens icon se kisi bhi message ko aaram se Hindi mein suniye.",
+  "name": "Chat Reader",
+  "description": "Drag the floating magnifying glass over any message on screen to hear it read aloud clearly.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
