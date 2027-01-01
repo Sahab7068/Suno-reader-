@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Suno Reader</string>
+    <string name="app_tagline">Screen par kisi bhi message ko aaram se Hindi mein suniye</string>
+    <string name="service_desc">Screen par magnifying lens icon dikhata hai. Jis message par aap use chhodte hain, sirf wahi text padhkar sunata hai.</string>
+
+    <!-- Status labels -->
+    <string name="status_active_pill">Chalu hai</string>
+    <string name="status_inactive_pill">Band hai</string>
+    <string name="status_active_title">Suno Reader chalu hai</string>
+    <string name="status_active_subtitle">Lens icon ko kisi bhi message par chhodein aur aaram se sunein.</string>
+    <string name="status_inactive_title">Sirf ek baar ye karein</string>
+    <string name="status_inactive_subtitle">Accessibility on karte hi screen par chhota lens icon aa jaayega.</string>
+
+    <!-- Setup steps -->
+    <string name="step_one_title">Neeche wala button dabayein</string>
+    <string name="step_one_desc">Isse phone ki Accessibility Settings khul jaayengi.</string>
+    <string name="step_two_title">Installed apps mein Suno Reader chunein</string>
+    <string name="step_two_desc">List mein neeche jaakar Suno Reader par tap karein.</string>
+    <string name="step_three_title">ON karein</string>
+    <string name="step_three_desc">Switch ko chalu karein aur Allow par tap karein.</string>
+
+    <!-- Active usage instructions -->
+    <string name="usage_read_title">Sunne ke liye</string>
+    <string name="usage_read_desc">Lens icon ko kisi message par drag karke chhodein.</string>
+    <string name="usage_hide_title">Hatane ke liye</string>
+    <string name="usage_hide_desc">Icon ko neeche X wale gole par le jaayein.</string>
+
+    <!-- Restricted settings hint -->
+    <string name="restricted_title">Restricted likha aaye to?</string>
+    <string name="restricted_body">Settings &gt; Apps &gt; Suno Reader &gt; upar 3 dots &gt; Allow restricted settings</string>
+
+    <!-- Actions & Toasts -->
+    <string name="action_turn_on">ON karein</string>
+    <string name="action_go_to_chat">Chat par jaayein</string>
+    <string name="action_open_settings">Settings kholein</string>
+    <string name="toast_enable_service">Suno Reader ko ON karein</string>
+    <string name="toast_lens_removed">Icon hata diya. Wapas laane ke liye app kholein.</string>
+    <string name="toast_no_text">Yahan text nahi mila</string>
+
+    <!-- Accessibility / Content descriptions -->
+    <string name="cd_app_logo">Suno Reader logo</string>
+    <string name="cd_status_active">Suno Reader service active</string>
+    <string name="cd_status_inactive">Suno Reader service inactive</string>
+    <string name="cd_lens_overlay">Suno Reader floating lens</string>
+    <string name="cd_close_overlay">Close target to hide floating lens</string>
+    <string name="cd_restricted_info">Restricted settings help</string>
+    <string name="cd_read_gesture">Drag to message to read aloud</string>
+    <string name="cd_hide_gesture">Drag to close button to hide</string>
+    <string name="voice_hint_note">Dheemi aur saaf Hindi awaaz (offline voice ko priority)</string>
+</resources>
