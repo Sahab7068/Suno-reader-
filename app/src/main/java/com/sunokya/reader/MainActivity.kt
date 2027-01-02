@@ -53,7 +53,7 @@ class MainActivity : ComponentActivity() {
                     },
                     onGoToChat = ::goToChatWithInterstitial,
                     onSelectLanguage = viewModel::setLanguage,
-                    onSelectSpeed = viewModel::setSpeed,
+                    onSelectSpeedRate = viewModel::setSpeedRate,
                     onTestVoice = ::playVoicePreview
                 )
             }
@@ -110,7 +110,7 @@ class MainActivity : ComponentActivity() {
         val existing = previewTts
         if (existing != null && previewTtsReady) {
             existing.language = Locale.forLanguageTag(settings.language.tag)
-            existing.setSpeechRate(settings.speed.rate)
+            existing.setSpeechRate(settings.speedRate)
             existing.speak(sample, TextToSpeech.QUEUE_FLUSH, null, "chat_reader_preview")
             return
         }
@@ -121,7 +121,7 @@ class MainActivity : ComponentActivity() {
                     previewTtsReady = true
                     val currentSettings = app.preferences.voiceSettings.value
                     previewTts?.language = Locale.forLanguageTag(currentSettings.language.tag)
-                    previewTts?.setSpeechRate(currentSettings.speed.rate)
+                    previewTts?.setSpeechRate(currentSettings.speedRate)
                     previewTts?.speak(sample, TextToSpeech.QUEUE_FLUSH, null, "chat_reader_preview")
                 }
             }

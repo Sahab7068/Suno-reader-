@@ -6,7 +6,6 @@ import androidx.lifecycle.viewModelScope
 import com.sunokya.reader.ChatReaderApp
 import com.sunokya.reader.ReaderService
 import com.sunokya.reader.ReadingLanguage
-import com.sunokya.reader.ReadingSpeed
 import com.sunokya.reader.VoiceSettings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -98,7 +97,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         preferences.setLanguage(language)
     }
 
-    fun setSpeed(speed: ReadingSpeed) {
-        preferences.setSpeed(speed)
+    fun setSpeedRate(rate: Float) {
+        preferences.setSpeedRate(rate)
+        ReaderService.running?.refreshVoiceSettings()
     }
 }

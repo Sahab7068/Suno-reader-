@@ -7,6 +7,7 @@ import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
+import android.os.SystemClock
 import android.speech.tts.TextToSpeech
 import android.speech.tts.Voice
 import android.util.TypedValue
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.hypot
 
 class ReaderService : AccessibilityService() {
@@ -34,7 +36,7 @@ class ReaderService : AccessibilityService() {
     private var tts: TextToSpeech? = null
     private var lensParams: WindowManager.LayoutParams? = null
     private var lastAppliedLanguage: ReadingLanguage? = null
-    private var lastAppliedSpeed: ReadingSpeed? = null
+    private var lastAppliedSpeed: Float? = null
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -60,44 +62,52 @@ class ReaderService : AccessibilityService() {
         val prefs = (application as? ChatReaderApp)?.preferences
         val settings = prefs?.voiceSettings?.value ?: VoiceSettings()
 
-        if (!force && lastAppliedLanguage == settings.language && lastAppliedSpeed == settings.speed) {
-            return
+        val languageChanged = force || lastAppliedLanguage != settings.language
+        val speedChanged = force || lastAppliedSpeed == null || abs(lastAppliedSpeed!! - settings.speedRate) > 0.001f
+
+        if (!languageChanged && !speedChanged) return
+
+        if (speedChanged) {
+            lastAppliedSpeed = settings.speedRate
+            engine.setSpeechRate(settings.speedRate)
+            engine.setPitch(1.0f)
         }
 
-        lastAppliedLanguage = settings.language
-        lastAppliedSpeed = settings.speed
-
-        engine.language = Locale.forLanguageTag(settings.language.tag)
-        engine.setSpeechRate(settings.speed.rate)
-        engine.setPitch(1.0f)
-
-        runCatching {
-            var bestVoice: Voice? = null
-            var bestScore = -1
-            val voices = engine.voices ?: return
-            for (voice in voices) {
-                if (voice.locale.language != settings.language.langCode) continue
-                val features = voice.features
-                if (features != null && features.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)) {
-                    continue
+        if (languageChanged) {
+            lastAppliedLanguage = settings.language
+            engine.language = Locale.forLanguageTag(settings.language.tag)
+            runCatching {
+                var bestVoice: Voice? = null
+                var bestScore = -1
+                val voices = engine.voices ?: return
+                for (voice in voices) {
+                    if (voice.locale.language != settings.language.langCode) continue
+                    val features = voice.features
+                    if (features != null && features.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)) {
+                        continue
+                    }
+                    val countryBonus = if (
+                        voice.locale.country.equals(
+                            Locale.forLanguageTag(settings.language.tag).country,
+                            ignoreCase = true
+                        )
+                    ) 2 else 0
+                    val offlineBonus = if (voice.isNetworkConnectionRequired) 0 else 1
+                    val score = voice.quality * 2 + countryBonus + offlineBonus
+                    if (score > bestScore) {
+                        bestVoice = voice
+                        bestScore = score
+                    }
                 }
-                val countryBonus = if (
-                    voice.locale.country.equals(
-                        Locale.forLanguageTag(settings.language.tag).country,
-                        ignoreCase = true
-                    )
-                ) 2 else 0
-                val offlineBonus = if (voice.isNetworkConnectionRequired) 0 else 1
-                val score = voice.quality * 2 + countryBonus + offlineBonus
-                if (score > bestScore) {
-                    bestVoice = voice
-                    bestScore = score
+                if (bestVoice != null) {
+                    engine.voice = bestVoice
                 }
-            }
-            if (bestVoice != null) {
-                engine.voice = bestVoice
             }
         }
+    }
+
+    fun refreshVoiceSettings() {
+        applyVoicePreferences(force = false)
     }
 
     fun speakPreview(text: String) {
@@ -113,7 +123,6 @@ class ReaderService : AccessibilityService() {
         if (lensView != null) return
         val wm = windowManager ?: return
 
-        // Restores the classic floating magnifying glass icon circled in Screenshot 1.
         val badge = TextView(this).apply {
             text = "\uD83D\uDD0D"
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 34f)
@@ -139,6 +148,9 @@ class ReaderService : AccessibilityService() {
             private var startX = 0
             private var startY = 0
             private var dragging = false
+            private var lastSpokenText: String? = null
+            private var spokeDuringDrag = false
+            private var lastHoverCheckMs = 0L
 
             override fun onTouch(v: View, event: MotionEvent): Boolean {
                 val p = lensParams ?: return false
@@ -149,6 +161,9 @@ class ReaderService : AccessibilityService() {
                         startX = p.x
                         startY = p.y
                         dragging = false
+                        lastSpokenText = null
+                        spokeDuringDrag = false
+                        lastHoverCheckMs = 0L
                     }
 
                     MotionEvent.ACTION_MOVE -> {
@@ -160,21 +175,53 @@ class ReaderService : AccessibilityService() {
                         if (!dragging) {
                             dragging = true
                             v.animate().scaleX(1.14f).scaleY(1.14f).setDuration(110).start()
-                            showCloseTarget()
                         }
                         p.x = startX + dx
                         p.y = startY + dy
                         safeUpdateView(badge, p)
-                        val hoveringClose = isOverCloseTarget(event)
-                        closeView?.background = createCloseBackground(hoveringClose)
-                        closeView?.scaleX = if (hoveringClose) 1.12f else 1.0f
-                        closeView?.scaleY = if (hoveringClose) 1.12f else 1.0f
+
+                        // Only show the close target when dragged near the bottom of the screen.
+                        val screenHeight = getScreenHeightPx(wm)
+                        val showThreshold = screenHeight * CLOSE_SHOW_RATIO
+                        val hideThreshold = screenHeight * CLOSE_HIDE_RATIO
+                        if (closeView == null && event.rawY >= showThreshold) {
+                            showCloseTarget()
+                        } else if (closeView != null && event.rawY < hideThreshold) {
+                            hideCloseTarget()
+                        }
+
+                        val hoveringClose = closeView != null && isOverCloseTarget(event)
+                        if (closeView != null) {
+                            closeView?.background = createCloseBackground(hoveringClose)
+                            closeView?.scaleX = if (hoveringClose) 1.12f else 1.0f
+                            closeView?.scaleY = if (hoveringClose) 1.12f else 1.0f
+                        }
+
+                        // Live hover-to-read: speak text immediately as the icon moves over it.
+                        if (!hoveringClose) {
+                            val now = SystemClock.uptimeMillis()
+                            if (now - lastHoverCheckMs >= HOVER_THROTTLE_MS) {
+                                lastHoverCheckMs = now
+                                val location = IntArray(2)
+                                badge.getLocationOnScreen(location)
+                                val centerX = location[0] + badge.width / 2
+                                val centerY = location[1] + badge.height / 2
+                                val text = findTextAt(centerX, centerY)
+                                if (text == null) {
+                                    lastSpokenText = null
+                                } else if (text != lastSpokenText) {
+                                    lastSpokenText = text
+                                    spokeDuringDrag = true
+                                    speakCleaned(text)
+                                }
+                            }
+                        }
                     }
 
                     MotionEvent.ACTION_UP -> {
                         v.animate().scaleX(1f).scaleY(1f).setDuration(110).start()
                         if (dragging) {
-                            val shouldRemove = isOverCloseTarget(event)
+                            val shouldRemove = closeView != null && isOverCloseTarget(event)
                             hideCloseTarget()
                             if (shouldRemove) {
                                 removeLens()
@@ -187,7 +234,20 @@ class ReaderService : AccessibilityService() {
                             val screenWidth = getScreenWidthPx(wm)
                             p.x = if (centerX < screenWidth / 2) 0 else screenWidth - badge.width
                             safeUpdateView(badge, p)
-                            readAt(centerX, centerY)
+
+                            // If not already spoken during live hover, check final position once.
+                            if (!spokeDuringDrag) {
+                                val text = findTextAt(centerX, centerY)
+                                if (text != null) {
+                                    speakCleaned(text)
+                                } else {
+                                    Toast.makeText(
+                                        this@ReaderService,
+                                        getString(R.string.toast_no_text),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            }
                         }
                     }
 
@@ -219,6 +279,9 @@ class ReaderService : AccessibilityService() {
             setPadding(padPx, padPx, padPx, padPx)
             background = createCloseBackground(active = false)
             elevation = dp(10).toFloat()
+            alpha = 0f
+            scaleX = 0.85f
+            scaleY = 0.85f
             contentDescription = getString(R.string.cd_close_overlay)
         }
 
@@ -230,6 +293,7 @@ class ReaderService : AccessibilityService() {
 
         if (runCatching { wm.addView(target, params) }.isSuccess) {
             closeView = target
+            target.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(140).start()
         }
     }
 
@@ -261,24 +325,21 @@ class ReaderService : AccessibilityService() {
         Toast.makeText(this, getString(R.string.toast_lens_removed), Toast.LENGTH_LONG).show()
     }
 
-    private fun readAt(x: Int, y: Int) {
-        var foundText: String? = null
+    private fun findTextAt(x: Int, y: Int): String? {
         val activeWindows = runCatching { windows }.getOrNull().orEmpty()
         for (window in activeWindows) {
             if (window.type != AccessibilityWindowInfo.TYPE_APPLICATION) continue
-            foundText = findDeepestText(window.root, x, y)
-            if (foundText != null) break
+            val raw = findDeepestText(window.root, x, y) ?: continue
+            // Strip emoji and symbols so TTS doesn't read them aloud by name.
+            val cleaned = EMOJI_SYMBOL_REGEX.replace(raw, " ").trim()
+            if (cleaned.isNotEmpty()) return cleaned
         }
-        if (foundText == null) {
-            Toast.makeText(this, getString(R.string.toast_no_text), Toast.LENGTH_SHORT).show()
-            return
-        }
+        return null
+    }
+
+    private fun speakCleaned(cleaned: String) {
         applyVoicePreferences(force = false)
-        // Strip emoji and symbols so TTS doesn't read them aloud by name.
-        val cleaned = EMOJI_SYMBOL_REGEX.replace(foundText, " ").trim()
-        if (cleaned.isNotEmpty()) {
-            tts?.speak(cleaned, TextToSpeech.QUEUE_FLUSH, null, UTTERANCE_ID)
-        }
+        tts?.speak(cleaned, TextToSpeech.QUEUE_FLUSH, null, UTTERANCE_ID)
     }
 
     private fun findDeepestText(node: AccessibilityNodeInfo?, x: Int, y: Int): String? {
@@ -323,6 +384,14 @@ class ReaderService : AccessibilityService() {
         }
     }
 
+    private fun getScreenHeightPx(wm: WindowManager): Int {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            wm.maximumWindowMetrics.bounds.height()
+        } else {
+            resources.displayMetrics.heightPixels
+        }
+    }
+
     private fun safeUpdateView(view: View, params: WindowManager.LayoutParams) {
         runCatching { windowManager?.updateViewLayout(view, params) }
     }
@@ -332,7 +401,7 @@ class ReaderService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        // Text is read on demand when the user drags and releases the magnifying glass.
+        // Text is read live as the user drags the magnifying glass over it.
     }
 
     override fun onInterrupt() {
@@ -357,6 +426,9 @@ class ReaderService : AccessibilityService() {
 
     companion object {
         private const val UTTERANCE_ID = "chat_reader_msg"
+        private const val HOVER_THROTTLE_MS = 120L
+        private const val CLOSE_SHOW_RATIO = 0.72f
+        private const val CLOSE_HIDE_RATIO = 0.68f
         private val EMOJI_SYMBOL_REGEX = Regex("[\\p{So}\\p{Cs}\\uFE0F\\u200D]")
 
         @Volatile

@@ -49,9 +49,12 @@
     <string name="voice_lang_en_in">English (IN)</string>
     <string name="voice_lang_en_us">English (US)</string>
     <string name="voice_speed_label">Reading speed</string>
+    <string name="voice_speed_value">%1$.2fx</string>
     <string name="voice_speed_slow">Slow</string>
     <string name="voice_speed_normal">Normal</string>
     <string name="voice_speed_fast">Fast</string>
+    <string name="voice_speed_min">0.5x</string>
+    <string name="voice_speed_max">2.0x</string>
     <string name="voice_hint_note">Prefers the highest-quality offline voice installed on your device.</string>
 
     <!-- Actions & Toasts -->

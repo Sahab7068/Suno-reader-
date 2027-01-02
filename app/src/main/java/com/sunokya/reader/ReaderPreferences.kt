@@ -4,6 +4,7 @@ import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlin.math.roundToInt
 
 enum class ReadingLanguage(val tag: String, val langCode: String) {
     HINDI("hi-IN", "hi"),
@@ -16,20 +17,15 @@ enum class ReadingLanguage(val tag: String, val langCode: String) {
     }
 }
 
-enum class ReadingSpeed(val rate: Float) {
+enum class ReadingSpeedPreset(val rate: Float) {
     SLOW(0.75f),
     NORMAL(1.0f),
-    FAST(1.2f);
-
-    companion object {
-        fun fromRate(rate: Float): ReadingSpeed =
-            entries.minByOrNull { kotlin.math.abs(it.rate - rate) } ?: SLOW
-    }
+    FAST(1.35f)
 }
 
 data class VoiceSettings(
     val language: ReadingLanguage = ReadingLanguage.HINDI,
-    val speed: ReadingSpeed = ReadingSpeed.SLOW
+    val speedRate: Float = ReadingSpeedPreset.SLOW.rate
 )
 
 class ReaderPreferences(context: Context) {
@@ -40,8 +36,11 @@ class ReaderPreferences(context: Context) {
 
     private fun loadVoiceSettings(): VoiceSettings {
         val lang = ReadingLanguage.fromTag(prefs.getString(KEY_LANGUAGE, ReadingLanguage.HINDI.tag))
-        val speed = ReadingSpeed.fromRate(prefs.getFloat(KEY_SPEED, ReadingSpeed.SLOW.rate))
-        return VoiceSettings(language = lang, speed = speed)
+        val rawSpeed = prefs.getFloat(KEY_SPEED, ReadingSpeedPreset.SLOW.rate)
+        return VoiceSettings(
+            language = lang,
+            speedRate = normalizeSpeed(rawSpeed)
+        )
     }
 
     fun setLanguage(language: ReadingLanguage) {
@@ -49,14 +48,22 @@ class ReaderPreferences(context: Context) {
         _voiceSettings.value = _voiceSettings.value.copy(language = language)
     }
 
-    fun setSpeed(speed: ReadingSpeed) {
-        prefs.edit().putFloat(KEY_SPEED, speed.rate).apply()
-        _voiceSettings.value = _voiceSettings.value.copy(speed = speed)
+    fun setSpeedRate(rate: Float) {
+        val clamped = normalizeSpeed(rate)
+        prefs.edit().putFloat(KEY_SPEED, clamped).apply()
+        _voiceSettings.value = _voiceSettings.value.copy(speedRate = clamped)
     }
 
     companion object {
+        const val MIN_SPEED = 0.50f
+        const val MAX_SPEED = 2.00f
         private const val PREFS_NAME = "chat_reader_prefs"
         private const val KEY_LANGUAGE = "reading_language"
         private const val KEY_SPEED = "reading_speed"
+
+        fun normalizeSpeed(rate: Float): Float {
+            val clamped = rate.coerceIn(MIN_SPEED, MAX_SPEED)
+            return (clamped * 20f).roundToInt() / 20f
+        }
     }
 }

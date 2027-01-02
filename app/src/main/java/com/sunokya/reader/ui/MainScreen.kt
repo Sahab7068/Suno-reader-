@@ -54,6 +54,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -76,10 +77,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sunokya.reader.R
+import com.sunokya.reader.ReaderPreferences
 import com.sunokya.reader.ReadingLanguage
-import com.sunokya.reader.ReadingSpeed
+import com.sunokya.reader.ReadingSpeedPreset
 import com.sunokya.reader.VoiceSettings
 import com.sunokya.reader.ui.theme.LocalSunoStatusColors
+import kotlin.math.abs
 
 @Composable
 fun MainScreen(
@@ -90,7 +93,7 @@ fun MainScreen(
     onAcceptDisclosure: () -> Unit,
     onGoToChat: () -> Unit,
     onSelectLanguage: (ReadingLanguage) -> Unit,
-    onSelectSpeed: (ReadingSpeed) -> Unit,
+    onSelectSpeedRate: (Float) -> Unit,
     onTestVoice: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -174,7 +177,7 @@ fun MainScreen(
                     VoiceSettingsCard(
                         voiceSettings = uiState.voiceSettings,
                         onSelectLanguage = onSelectLanguage,
-                        onSelectSpeed = onSelectSpeed,
+                        onSelectSpeedRate = onSelectSpeedRate,
                         onTestVoice = onTestVoice
                     )
 
@@ -609,7 +612,7 @@ private fun SetupStepRow(
 private fun VoiceSettingsCard(
     voiceSettings: VoiceSettings,
     onSelectLanguage: (ReadingLanguage) -> Unit,
-    onSelectSpeed: (ReadingSpeed) -> Unit,
+    onSelectSpeedRate: (Float) -> Unit,
     onTestVoice: () -> Unit
 ) {
     Card(
@@ -705,34 +708,82 @@ private fun VoiceSettingsCard(
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = stringResource(R.string.voice_speed_label),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = stringResource(R.string.voice_speed_label),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Text(
+                            text = stringResource(R.string.voice_speed_value, voiceSettings.speedRate),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                                .testTag("voice_speed_badge")
+                        )
+                    }
+                }
+
+                Slider(
+                    value = voiceSettings.speedRate,
+                    onValueChange = { raw -> onSelectSpeedRate(ReaderPreferences.normalizeSpeed(raw)) },
+                    valueRange = ReaderPreferences.MIN_SPEED..ReaderPreferences.MAX_SPEED,
+                    steps = 29,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("voice_speed_slider")
                 )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = stringResource(R.string.voice_speed_min),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = stringResource(R.string.voice_speed_max),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(2.dp))
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     FilterChip(
-                        selected = voiceSettings.speed == ReadingSpeed.SLOW,
-                        onClick = { onSelectSpeed(ReadingSpeed.SLOW) },
+                        selected = abs(voiceSettings.speedRate - ReadingSpeedPreset.SLOW.rate) < 0.03f,
+                        onClick = { onSelectSpeedRate(ReadingSpeedPreset.SLOW.rate) },
                         label = { Text(stringResource(R.string.voice_speed_slow)) },
                         modifier = Modifier
                             .heightIn(min = 48.dp)
                             .testTag("speed_chip_slow")
                     )
                     FilterChip(
-                        selected = voiceSettings.speed == ReadingSpeed.NORMAL,
-                        onClick = { onSelectSpeed(ReadingSpeed.NORMAL) },
+                        selected = abs(voiceSettings.speedRate - ReadingSpeedPreset.NORMAL.rate) < 0.03f,
+                        onClick = { onSelectSpeedRate(ReadingSpeedPreset.NORMAL.rate) },
                         label = { Text(stringResource(R.string.voice_speed_normal)) },
                         modifier = Modifier
                             .heightIn(min = 48.dp)
                             .testTag("speed_chip_normal")
                     )
                     FilterChip(
-                        selected = voiceSettings.speed == ReadingSpeed.FAST,
-                        onClick = { onSelectSpeed(ReadingSpeed.FAST) },
+                        selected = abs(voiceSettings.speedRate - ReadingSpeedPreset.FAST.rate) < 0.03f,
+                        onClick = { onSelectSpeedRate(ReadingSpeedPreset.FAST.rate) },
                         label = { Text(stringResource(R.string.voice_speed_fast)) },
                         modifier = Modifier
                             .heightIn(min = 48.dp)
