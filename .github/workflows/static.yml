@@ -27,15 +27,16 @@ jobs:
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          for v in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+          for v in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_PASSWORD; do
             if [ -z "${!v}" ]; then echo "Secret khali ya missing hai: $v"; exit 1; fi
           done
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
           AAB=$(find . -path '*outputs/bundle/release/*.aab' | head -1)
-          jarsigner -keystore "$RUNNER_TEMP/upload.jks" -storepass:env KEYSTORE_PASSWORD -keypass:env KEY_PASSWORD "$AAB" "$KEY_ALIAS"
+          ALIAS=$(keytool -list -keystore "$RUNNER_TEMP/upload.jks" -storepass:env KEYSTORE_PASSWORD | grep PrivateKeyEntry | head -1 | cut -d, -f1)
+          if [ -z "$ALIAS" ]; then echo "Is keystore mein private key nahi hai"; exit 1; fi
+          jarsigner -keystore "$RUNNER_TEMP/upload.jks" -storepass:env KEYSTORE_PASSWORD -keypass:env KEY_PASSWORD "$AAB" "$ALIAS"
           jarsigner -verify "$AAB" | grep "jar verified"
           cp "$AAB" ChatReader-signed.aab
       - uses: actions/upload-artifact@v4
